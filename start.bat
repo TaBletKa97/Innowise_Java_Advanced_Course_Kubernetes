@@ -1,0 +1,15 @@
+echo Starting app
+kubectl apply ^
+-f app/secrets/app-secrets.yml ^
+-f app/user-service/user-service.yml ^
+-f app/user-service/user-postgres.yml ^
+-f app/user-service/user-redis.yml ^
+-f app/auth-service/auth-service.yml ^
+-f app/auth-service/auth-postgres.yml ^
+-f app/auth-service/auth-redis.yml ^
+-f app/kafka.yml ^
+-f app/order-service/order-service.yml ^
+-f app/order-service/order-postgres.yml ^
+-f app/gateway/gateway.yml ^
+-f app/payment-service/mongo.yml ^
+-f app/payment-service/payment-service.yml ^
