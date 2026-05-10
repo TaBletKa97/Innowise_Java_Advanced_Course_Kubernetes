@@ -7,6 +7,8 @@ spec:
   selector:
     matchLabels:
       app: order-postgres
+  strategy:
+    type: Recreate
   template:
     metadata:
       labels:
@@ -49,7 +51,17 @@ spec:
             failureThreshold: 3
             successThreshold: 1
 
+          volumeMounts:
+            - name: order-postgres-volume
+              mountPath: "/var/lib/postgresql"
+
+      volumes:
+        - name: order-postgres-volume
+          persistentVolumeClaim:
+            claimName: order-postgres-volume-claim
+
 ---
+
 apiVersion: v1
 kind: Service
 metadata:
@@ -61,3 +73,34 @@ spec:
   ports:
     - port: 5432
       targetPort: 5432
+
+---
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: order-postgres-pv
+  labels:
+    type: local
+spec:
+  storageClassName: order
+  capacity:
+    storage: 500Mi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "/mnt/data/order/postgresql"
+
+---
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: order-postgres-volume-claim
+spec:
+  storageClassName: order
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 500Mi

@@ -7,6 +7,8 @@ spec:
   selector:
     matchLabels:
       app: auth-postgres
+  strategy:
+    type: Recreate
   template:
     metadata:
       labels:
@@ -34,7 +36,7 @@ spec:
 
           livenessProbe:
             exec:
-              command: ["pg_isready" ,"-U" ,"$(POSTGRES_USER)", "-d" ,"$(POSTGRES_DB)"]
+              command: [ "pg_isready" ,"-U" ,"$(POSTGRES_USER)", "-d" ,"$(POSTGRES_DB)" ]
             initialDelaySeconds: 30
             timeoutSeconds: 5
             periodSeconds: 10
@@ -48,9 +50,17 @@ spec:
             periodSeconds: 5
             failureThreshold: 3
             successThreshold: 1
+          volumeMounts:
+            - name: auth-postgres-volume
+              mountPath: "/var/lib/postgresql"
 
+      volumes:
+        - name: auth-postgres-volume
+          persistentVolumeClaim:
+            claimName: auth-postgres-volume-claim
 
 ---
+
 apiVersion: v1
 kind: Service
 metadata:
@@ -62,3 +72,34 @@ spec:
   ports:
     - port: 5432
       targetPort: 5432
+
+---
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: auth-postgres-pv
+  labels:
+    type: local
+spec:
+  storageClassName: auth
+  capacity:
+    storage: 500Mi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "/mnt/data/auth/postgresql"
+
+---
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: auth-postgres-volume-claim
+spec:
+  storageClassName: auth
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 500Mi
