@@ -1,0 +1,72 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+spec:
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      containers:
+        - name: auth-service-app
+          image: khatkevichmatsvei/authservice:1.0.1
+
+          env:
+            - name: SPRING_REDIS_HOST
+              value: user-redis-service
+            - name: SPRING_REDIS_PORT
+              value: '6379'
+
+            - name: SPRING_DATABASE_URL
+              value: jdbc:postgresql://auth-postgres-service:5432/postgres
+            - name: SPRING_DATABASE_USERNAME
+              value: postgres
+            - name: SPRING_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secrets
+                  key: dbpass
+            - name: USER_SERVICE_URL
+              value: http://user-service-clusterip:8080
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secrets
+                  key: secret
+
+          resources:
+            limits:
+              memory: "512Mi"
+              cpu: "250m"
+          ports:
+            - containerPort: 8081
+
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            initialDelaySeconds: 90
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+            initialDelaySeconds: 20
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service-clusterip
+spec:
+  type: ClusterIP
+  selector:
+    app: auth-service
+  ports:
+    - port: 8081
+      targetPort: 8081

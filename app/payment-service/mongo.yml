@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-mongo
+spec:
+  selector:
+    matchLabels:
+      app: payment-mongo
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: payment-mongo
+    spec:
+      containers:
+        - name: payment-mongo
+          image: amd64/mongo:8.0-noble
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              value: mongo
+            - name: MONGO_INITDB_DATABASE
+              value: payment_service
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: payment-secrets
+                  key: dbpass
+          resources:
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          ports:
+            - containerPort: 27017
+
+          livenessProbe:
+            exec:
+              command:
+                - mongosh
+                - --quiet
+                - --eval
+                - "db.adminCommand('ping')"
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+
+          readinessProbe:
+            exec:
+              command:
+                - mongosh
+                - --quiet
+                - --eval
+                - "db.hello().isWritablePrimary || db.hello().secondary"
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+
+          volumeMounts:
+            - name: payment-mongo-volume
+              mountPath: "/data/db"
+      volumes:
+        - name: payment-mongo-volume
+          persistentVolumeClaim:
+            claimName: payment-mongo-volume-claim
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-mongo-service
+spec:
+  type: ClusterIP
+  selector:
+    app: payment-mongo
+  ports:
+    - port: 27017
+      targetPort: 27017
+
+---
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: payment-mongo-pv
+  labels:
+    type: local
+spec:
+  storageClassName: mongo
+  capacity:
+    storage: 500Mi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "/mnt/data/payment/mongo"
+
+---
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: payment-mongo-volume-claim
+spec:
+  storageClassName: mongo
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 500Mi
